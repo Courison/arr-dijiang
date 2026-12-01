@@ -568,6 +568,13 @@
                 <div class="feedback-file-list" id="feedbackFileList"></div>
                 <div style="font-size:0.8rem; color:#888; margin-top:6px;">已选文件总大小：<span id="feedbackTotalSize">0</span> KB（上限 5120 KB）</div>
             </div>
+            <div style="margin-top:14px; padding:10px 12px; border:1px solid #e2e9e5; border-radius:8px; background:#f9fbfa;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.86rem; color:#3f5a4f;">
+                    <input type="checkbox" id="feedbackIncludeStrategy" style="width:16px; height:16px; accent-color:#3f7e6b;">
+                    <span>上传当前生产策略（JSON）</span>
+                </label>
+                <div style="font-size:0.75rem; color:#8a9890; margin-top:4px; margin-left:24px;">勾选后会随反馈一起上传当前生产策略，不勾选则不上传。</div>
+            </div>
             <div id="feedbackStatus" class="feedback-status"></div>
         </div>
         <div class="save-area" style="justify-content:flex-end; margin-top:16px;">
@@ -1241,8 +1248,8 @@
 
 <!-- ========== 外链脚本：按顺序加载 ========== -->
 <script src="/vendor/crypto-js.min.js"></script>
-<script src="/assets/js/scheduler-core.js?v=202611060050"></script>
-<script src="/assets/js/main.js?v=202611060050"></script>
+<script src="/assets/js/scheduler-core.js?v=202611242155"></script>
+<script src="/assets/js/main.js?v=202612012200"></script>
 <script src="/assets/js/modules/enfd-import.js?v=202611060050"></script>
 <script src="/assets/js/modules/hg-token-import.js?v=202611060050"></script>
 <script src="/assets/js/modules/qr-login.js?v=202611060050"></script>
@@ -1250,7 +1257,7 @@
 <script src="/assets/js/modules/account.js?v=202611060050"></script>
 <script src="/assets/js/modules/onboarding.js?v=202611060050"></script>
 <script src="/assets/js/modules/sidebar.js?v=202611060050"></script>
-<script src="/assets/js/modules/schedule-timing.js?v=202611060050"></script>
+<script src="/assets/js/modules/schedule-timing.js?v=202611242325"></script>
 <script src="/assets/js/modules/particle-bg.js?v=202611060050"></script>
 </body>
 </html>

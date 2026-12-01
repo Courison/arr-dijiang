@@ -23,6 +23,7 @@ define('MAX_TEXT_LEN', 500);
 define('MAX_FILES', 10);
 define('MAX_TOTAL_SIZE', 5 * 1024 * 1024);   // 总 5MB
 define('MAX_SINGLE_SIZE', 2 * 1024 * 1024);  // 单张 2MB
+define('MAX_STRATEGY_SIZE', 2 * 1024 * 1024); // 生产策略 JSON 上限
 define('ALLOWED_MIME', ['image/jpeg', 'image/png', 'image/webp']);
 define('MIME_EXT', ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp']);
 define('BASE_DIR', __DIR__ . '/Suggest/');
@@ -170,6 +171,26 @@ if (text_length($text) > MAX_TEXT_LEN) {
 }
 
 // 3. 上传基础校验
+$strategyFile = $_FILES['strategy'] ?? null;
+$hasStrategy = $strategyFile
+    && isset($strategyFile['error'])
+    && $strategyFile['error'] !== UPLOAD_ERR_NO_FILE;
+$strategyRaw = null;
+
+if ($hasStrategy) {
+    if ($strategyFile['error'] !== UPLOAD_ERR_OK) {
+        respond(['success' => false, 'message' => '生产策略上传失败'], 400);
+    }
+    $strategySize = (int)($strategyFile['size'] ?? 0);
+    if ($strategySize <= 0 || $strategySize > MAX_STRATEGY_SIZE) {
+        respond(['success' => false, 'message' => '生产策略文件不能超过 2MB'], 400);
+    }
+    $strategyRaw = @file_get_contents($strategyFile['tmp_name']);
+    if ($strategyRaw === false || !is_array(json_decode($strategyRaw, true))) {
+        respond(['success' => false, 'message' => '生产策略不是有效的 JSON 文件'], 400);
+    }
+}
+
 $files = $_FILES['images'] ?? null;
 $hasFiles = $files
     && isset($files['name'])
@@ -214,6 +235,19 @@ if (@file_put_contents($txtFile, $text, LOCK_EX) === false) {
     respond(['success' => false, 'message' => '服务暂时不可用'], 500);
 }
 @chmod($txtFile, 0644);
+
+// 5.1 保存勾选上传的生产策略
+$savedStrategy = null;
+if ($hasStrategy) {
+    $strategyPath = $subDir . '生产策略.json';
+    if (@file_put_contents($strategyPath, $strategyRaw, LOCK_EX) === false) {
+        remove_dir_recursive($subDir);
+        error_log('[feedback] 生产策略保存失败: ' . $strategyPath);
+        respond(['success' => false, 'message' => '生产策略保存失败'], 500);
+    }
+    @chmod($strategyPath, 0644);
+    $savedStrategy = '生产策略.json';
+}
 
 // 6. 保存图片（真实类型校验 + 随机文件名）
 $savedImages = [];
@@ -286,4 +320,5 @@ respond([
     'folder'  => $dirName,
     'text'    => $text,
     'images'  => $savedImages,
+    'strategy' => $savedStrategy,
 ]);

@@ -24,7 +24,7 @@
   'use strict';
 
   const VERSION = '2.0.0';
-  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202610312400'; } catch (e) {}
+  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202611242155'; } catch (e) {}
   const ROOM_KEYS = ['central', 'manufactA', 'manufactB', 'culture', 'meeting'];
   const PRODUCTION_KEYS = ['manufactA', 'manufactB', 'culture', 'meeting'];
   const DEFAULT_PRIORITY_WEIGHTS = [1.0, 0.6, 0.3];

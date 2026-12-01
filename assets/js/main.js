@@ -1979,12 +1979,14 @@
         const fileList = document.getElementById('feedbackFileList');
         const totalSizeSpan = document.getElementById('feedbackTotalSize');
         const statusDiv = document.getElementById('feedbackStatus');
+        const includeStrategyCheckbox = document.getElementById('feedbackIncludeStrategy');
         if (!modal) return;
 
         let selectedFiles = [], totalSize = 0;
         function openFeedback() {
             modal.classList.add('open');
             textarea.value = ''; selectedFiles = []; totalSize = 0;
+            if (includeStrategyCheckbox) includeStrategyCheckbox.checked = false;
             updateFileList(); updateTotalSize();
             statusDiv.className = 'feedback-status'; statusDiv.style.display = 'none';
         }
@@ -2035,6 +2037,22 @@
             const formData = new FormData();
             formData.append('text', text);
             selectedFiles.forEach((file, idx) => formData.append('images[]', file, `${idx+1}.${file.name.split('.').pop()}`));
+            if (includeStrategyCheckbox && includeStrategyCheckbox.checked) {
+                try {
+                    const cfg = window.DijiangAccount && typeof window.DijiangAccount.getCurrentConfig === 'function'
+                        ? window.DijiangAccount.getCurrentConfig()
+                        : null;
+                    if (!cfg) throw new Error('当前生产策略不可用');
+                    const d = new Date();
+                    const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+                    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json;charset=utf-8' });
+                    formData.append('strategy', blob, `帝江号_生产策略_${stamp}.json`);
+                    formData.append('include_strategy', '1');
+                } catch (err) {
+                    showStatus('❌ 读取当前生产策略失败：' + (err.message || '未知错误'), 'error');
+                    return;
+                }
+            }
             submitBtn.disabled = true; submitBtn.textContent = '提交中...';
             fetch('/submit_feedback.php', { method: 'POST', body: formData })
                 .then(res => res.json())

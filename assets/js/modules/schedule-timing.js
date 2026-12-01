@@ -67,7 +67,11 @@
     }
 
     function talentBaseName(name) {
-        return String(name || '').replace(/[·・][αβγ]$/, '').trim();
+        const s = String(name || '').trim();
+        // 小刻等新数据使用 1_1/1_2、2_1/2_2 占位名；
+        // 同一序号视为同一天赋的不同等级，避免把 β/γ 两级数值相加。
+        if (/^\d+_\d+$/.test(s)) return s.split('_')[0];
+        return s.replace(/[·・][αβγ]$/, '').trim();
     }
 
     function renderTimeline(ranges) {
@@ -236,7 +240,7 @@
                 }
             }
             const N = ops.length;
-            const c_work = C_WORK_BASE * Math.max(0.01, 1 - d_sum);
+            const c_work = C_WORK_BASE * Math.max(0.1, 1 - d_sum);
             return { ops, N, E: e_sum, d_sum, c_work, rate: (1 + e_sum) * (1 + 0.4 * N) };
         }
 
@@ -255,12 +259,7 @@
         }
 
         let efficient, inefficient;
-        let isRound1Efficient = g1.rate >= g2.rate;
-        
-        const timingInfo = queues._timingInfo && queues._timingInfo[roomKey];
-        if (timingInfo && typeof timingInfo.round1IsEfficient === 'boolean') {
-            isRound1Efficient = timingInfo.round1IsEfficient;
-        }
+        const isRound1Efficient = g1.rate >= g2.rate;
 
         if (isRound1Efficient) { 
             efficient = g1; inefficient = g2; 
@@ -269,7 +268,7 @@
         }
 
         // 使用当前真实的恢复参数重新遍历寻优
-        let loop = computeSteadyLoop(efficient, inefficient, cRestLow, cRestHigh);
+        let loop = computeSteadyLoop(efficient, inefficient, cRestLow, cRestHigh, isRound1Efficient);
         
         let effRestDur = 0;
         if (loop && loop.feasible && typeof loop.hA === 'number' && typeof loop.hB === 'number') {
@@ -288,7 +287,7 @@
     }
 
     /* ================= 稳态循环求解（正向比价寻优版） ================= */
-    function computeSteadyLoop(A, B, cRestLow, cRestHigh) {
+    function computeSteadyLoop(A, B, cRestLow, cRestHigh, round1IsEfficient) {
         const cWorkHigh = A.c_work;
         const cWorkLow = B.c_work;
         const rHigh = A.rate;
@@ -301,13 +300,13 @@
             const effHighWork = Math.min(hHigh, 1.0 / cWorkHigh);
             const effLowWork  = Math.min(hLow,  1.0 / cWorkLow);
 
-            const highConsume = effHighWork * cWorkHigh;
+            const highConsume = hHigh * cWorkHigh;
             const highRestore = hLow * cRestHigh;
-            if (highConsume > highRestore + 1e-6) continue;
+            if (highConsume > highRestore) continue;
 
-            const lowConsume = effLowWork * cWorkLow;
+            const lowConsume = hLow * cWorkLow;
             const lowRestore = hHigh * cRestLow;
-            if (lowConsume > lowRestore + 1e-6) continue;
+            if (lowConsume > lowRestore) continue;
 
             firstFeasible = hHigh;
             break;
@@ -317,7 +316,7 @@
             return { feasible: false, cA: cWorkHigh, cB: cWorkLow, rA: rHigh, rB: rLow };
         }
 
-        // 2. 从可行解开始，计算 t 与 t+1 的效率，直到效率下降或无法循环
+        // 2. 扫描所有可行小时，取效率最高点；效率曲线可能先升后降。
         let bestHHigh = firstFeasible;
         let bestOutput = -1;
         let bestBalance = Infinity;
@@ -327,17 +326,19 @@
             const effHighWork = Math.min(hHigh, 1.0 / cWorkHigh);
             const effLowWork  = Math.min(hLow,  1.0 / cWorkLow);
 
-            const highConsume = effHighWork * cWorkHigh;
+            // 心情消耗按“排班设定小时”计算；实际产出才受 100% 心情上限约束。
+            const highConsume = hHigh * cWorkHigh;
             const highRestore = hLow * cRestHigh;
-            const lowConsume = effLowWork * cWorkLow;
+            const lowConsume = hLow * cWorkLow;
             const lowRestore = hHigh * cRestLow;
             
-            if (highConsume > highRestore + 1e-6 || lowConsume > lowRestore + 1e-6) {
-                break;
+            if (highConsume > highRestore || lowConsume > lowRestore) {
+                continue;
             }
 
             const output = rHigh * effHighWork + rLow * effLowWork;
-            const balance = Math.abs(hHigh - 12);
+            const aHours = round1IsEfficient ? hHigh : hLow;
+            const balance = Math.abs(aHours - 12);
 
             if (output > bestOutput + 1e-9) {
                 bestOutput = output;
@@ -347,15 +348,14 @@
                 // A/B 效率一致时，优先 12/12，避免从较早可行解直接取短班。
                 bestHHigh = hHigh;
                 bestBalance = balance;
-            } else if (output < bestOutput - 1e-9) {
-                break;
             }
         }
 
+        const hA = round1IsEfficient ? bestHHigh : 24 - bestHHigh;
         return {
             feasible: true,
-            hA: bestHHigh, 
-            hB: 24 - bestHHigh,
+            hA,
+            hB: 24 - hA,
             cA: cWorkHigh, cB: cWorkLow,
             rA: rHigh, rB: rLow
         };
@@ -629,30 +629,9 @@
             if (!ra) continue;
             
             if (!ra.isSingle && ra.loop && ra.loop.feasible) {
-                let lowEnd = t0 + ra.effRestDur; 
+                let lowEnd = t0 + ra.effRestDur;
                 let effStart = lowEnd;
                 let effEnd = t0 + 24;
-                
-                // ★ 核心修复：如果是培养舱，且确实有干员提供首选产物时，才强制让该组拿长班
-                if (ra.roomKey === 'culture' && ra.cultureFirstProduct) {
-                    const productKey = ra.cultureFirstProduct;
-                    // 只有当班次中切实含有该产物的干员时，才执行强制分配
-                    const g1HasTarget = ra.mainRound1.ops.some(op => (op.rooms['培养舱'].eff[productKey] || 0) > 0);
-                    const g2HasTarget = ra.mainRound2.ops.some(op => (op.rooms['培养舱'].eff[productKey] || 0) > 0);
-                    
-                    if (g1HasTarget || g2HasTarget) {
-                        // 强制将时间段切分为：前段低效7h，后段高效17h
-                        lowEnd = t0 + 7; 
-                        effStart = lowEnd;
-                        effEnd = t0 + 24;
-
-                        if (g1HasTarget) {
-                            ra.isRound1Efficient = true; 
-                        } else {
-                            ra.isRound1Efficient = false;
-                        }
-                    }
-                }
 
                 ra.periods = {
                     efficient: splitRange(effStart, effEnd),
