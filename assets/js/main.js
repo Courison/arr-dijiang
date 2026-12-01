@@ -456,6 +456,35 @@
             return dataUrl;
         } catch (e) { avatarBase64Cache[name] = null; return null; }
     }
+    // 导出专用：先裁成正方形，避免 html2canvas 对 object-fit:cover 的裁切出现黑线。
+    const avatarSquareBase64Cache = {};
+    async function loadAvatarAsSquareBase64(name) {
+        if (name in avatarSquareBase64Cache) return avatarSquareBase64Cache[name];
+        const raw = await loadAvatarAsBase64(name);
+        if (!raw) { avatarSquareBase64Cache[name] = null; return null; }
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = raw;
+            });
+            const size = 512;
+            const side = Math.min(img.naturalWidth || size, img.naturalHeight || size);
+            const sx = Math.max(0, ((img.naturalWidth || side) - side) / 2);
+            const sy = Math.max(0, ((img.naturalHeight || side) - side) / 2);
+            const canvas = document.createElement('canvas');
+            canvas.width = size; canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+            const out = canvas.toDataURL('image/png');
+            avatarSquareBase64Cache[name] = out;
+            return out;
+        } catch (e) {
+            avatarSquareBase64Cache[name] = raw;
+            return raw;
+        }
+    }
     async function preloadAllAvatars(names, concurrency = 6) {
         const ok = await loadSprite();
         if (ok) return;
@@ -486,7 +515,11 @@
         for (const name of order) {
             const info = rawOperatorsData[name];
             if (info) {
-                operators.push({ id: nextId++, name, star: info.star || '未知', attribute: info.attribute || '未知', eliteLevel: 'none', activatedTalents: emptyTalents(), mergedTraits: [] });
+                operators.push({
+                    id: nextId++, name, charId: info.charId || info.id || name,
+                    engName: info.engName || '', star: info.star || '未知', attribute: info.attribute || '未知',
+                    eliteLevel: 'none', activatedTalents: emptyTalents(), mergedTraits: []
+                });
             }
         }
         updateAllMergedTraits();
@@ -828,6 +861,19 @@
         const cultureText = cultureChecks.map(v => v==='mineral'?'矿物':v==='fungi'?'菌类':'晶植').join('、');
         const doubleRooms = doubleRoundRooms;
 
+        // 备选池只展示最终仍未排班的干员，防止旧 reserve 快照混入已排班人员。
+        const assignedNames = new Set();
+        for (const room of roomKeys) {
+            const roomData = queues[room];
+            if (!roomData) continue;
+            for (const round of ['round1', 'round2']) {
+                for (const op of (roomData[round] || [])) if (op && op.name) assignedNames.add(op.name);
+            }
+            if (!doubleRooms.includes(room)) {
+                for (const op of (roomData.recommend || [])) if (op && op.name) assignedNames.add(op.name);
+            }
+        }
+
         const buildRecommendItem = (m, rawRoom, manufactType, cultureChecks) => {
             if (!m) return `<div class="recommend-item"><div class="empty-placeholder"><span>空位</span></div></div>`;
             const imgSrc = getAgentImgSrc(m);
@@ -895,7 +941,7 @@
                 recommendHTML = `<div style="margin-bottom:8px;"><div class="round-label">A 班${badge1}</div><div class="recommend-area">${items}</div></div>`;
             }
             // 双轮舱室同样展示备选推荐；心情减耗也是对应舱室的有效天赋。
-            const reserveList = data.reserve || [];
+            const reserveList = (data.reserve || []).filter(m => m && !assignedNames.has(m.name));
             let reserveHTML = '';
             if (reserveList.length === 0) {
                 reserveHTML = '<div style="font-size:0.7rem; color:#999; padding:4px 0;">无储备</div>';
@@ -1465,9 +1511,17 @@
         return config;
     }
 
+    function getConfigEntryForOperator(config, op) {
+        if (!config || !op) return null;
+        // 旧数据库/旧导出使用中文名；新结构允许 charId 主键。双读保证原数据无需迁移。
+        if (config[op.name] != null) return config[op.name];
+        if (op.charId && config[op.charId] != null) return config[op.charId];
+        return null;
+    }
+
     function applyConfig(config) {
         for (const op of operators) {
-            const v = config[op.name];
+            const v = getConfigEntryForOperator(config, op);
             if (!v) {
                 op.eliteLevel = 'none';
                 op.activatedTalents = emptyTalents();
@@ -2089,9 +2143,9 @@
             [...r1, ...r2].forEach(a => { if (a) allNames.add(a.name); });
         }
         
-        // 2. 加载头像 Base64
+        // 2. 加载头像 Base64（预先裁切为正方形，避免导出黑线）
         const dataUrlMap = {};
-        await Promise.all([...allNames].map(async name => { dataUrlMap[name] = await loadAvatarAsBase64(name); }));
+        await Promise.all([...allNames].map(async name => { dataUrlMap[name] = await loadAvatarAsSquareBase64(name); }));
         
         const now = new Date();
         const dateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
@@ -2120,7 +2174,7 @@
             const imgSrc = dataUrlMap[agent.name] || '';
             return `
                 <div style="flex:1; aspect-ratio:1/1; position:relative; border-radius:12px; overflow:hidden; background:#eaeaea;">
-                    <img src="${imgSrc}" style="width:100%; height:100%; object-fit:cover;">
+                    <img src="${imgSrc}" style="width:100%; height:100%; display:block;">
                     <div style="position:absolute; left:0; right:0; bottom:0; background:linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 100%); padding:20px 4px 6px; text-align:center;">
                         <div style="color:#fff; font-size:13px; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 2px rgba(0,0,0,0.8);">${escapeHtml(agent.name)}</div>
                     </div>
@@ -2168,10 +2222,11 @@
                 if (isDouble) {
                     const b1 = getCentralBonus(r1);
                     const b2 = getCentralBonus(r2);
-                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">A班 +${b1}%/h · B班 +${b2}%/h</div>`;
+                    const avg = Math.round((b1 * hA + b2 * hB) / 24);
+                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h平均恢复 ${avg}%</div>`;
                 } else {
                     const b1 = getCentralBonus(r1);
-                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">单班 +${b1}%/h</div>`;
+                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h平均恢复 ${b1}%</div>`;
                 }
             } else {
                 const calcAvg = (effType) => {
@@ -2184,7 +2239,7 @@
                     const rateA = (1 + ea / 100) * (1 + 0.4 * na);
                     const rateB = (1 + eb / 100) * (1 + 0.4 * nb);
                     const weightedRate = (rateA * hA + rateB * hB) / 24;
-                    return Math.round((weightedRate - 1) * 100);
+                    return Math.round(weightedRate * 100);
                 };
 
                 if (key === 'manufactA' || key === 'manufactB') {
@@ -2195,16 +2250,16 @@
                     if (!effType) effType = '干员素材效率';
                     
                     const prodName = effType === '干员素材效率' ? '干员经验' : '武器经验';
-                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h均产${prodName}+${calcAvg(effType)}%</div>`;
+                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h均产${prodName} ${calcAvg(effType)}%</div>`;
                 } else if (key === 'meeting') {
-                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h均产线索+${calcAvg('收集线索效率')}%</div>`;
+                    bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h均产线索 ${calcAvg('收集线索效率')}%</div>`;
                 } else if (key === 'culture') {
                     const cultureChecks = getCultureTypes();
                     const prodMap = { mineral: '矿物', fungi: '菌类', plant: '晶植' };
                     const effTypeMap = { mineral: '矿物效率', fungi: '菌类效率', plant: '晶植效率' };
                     const parts = [];
                     for (const prod of cultureChecks) {
-                        parts.push(`${prodMap[prod]}+${calcAvg(effTypeMap[prod])}%`);
+                        parts.push(`${prodMap[prod]} ${calcAvg(effTypeMap[prod])}%`);
                     }
                     bonusText = `<div style="color:#5cb85c; font-size:14px; text-align:center; margin-bottom:20px; font-weight:500;">24h均产${parts.join('/')}</div>`;
                 }
@@ -2457,7 +2512,7 @@
             if (!operators.length) return { ok: false, msg: '干员库未就绪' };
             let applied = 0;
             for (const op of operators) {
-                const v = config[op.name];
+                const v = getConfigEntryForOperator(config, op);
                 if (!v) { op.eliteLevel = 'none'; op.activatedTalents = emptyTalents(); continue; }
                 const entry = parseConfigEntry(v);
                 op.eliteLevel = entry.elite;

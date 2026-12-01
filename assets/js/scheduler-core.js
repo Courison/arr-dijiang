@@ -24,7 +24,7 @@
   'use strict';
 
   const VERSION = '2.0.0';
-  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202610312400'; } catch (e) {}
+  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202611242155'; } catch (e) {}
   const ROOM_KEYS = ['central', 'manufactA', 'manufactB', 'culture', 'meeting'];
   const PRODUCTION_KEYS = ['manufactA', 'manufactB', 'culture', 'meeting'];
   const DEFAULT_PRIORITY_WEIGHTS = [1.0, 0.6, 0.3];
@@ -309,6 +309,7 @@ const CLUE_PROB_VALUE_WEIGHT = 0.4;
     let high = highIsA ? a : b;
     let low = highIsA ? b : a;
     let best = -1, bestH = 13, found = false;
+    let bestBalance = Infinity, bestAHours = 0;
     for (let hHigh = 1; hHigh <= 23; hHigh++) {
       const hLow = 24 - hHigh;
       const effHighWork = Math.min(hHigh, 100 / high.cWork);
@@ -316,7 +317,14 @@ const CLUE_PROB_VALUE_WEIGHT = 0.4;
       if (effHighWork * high.cWork > hLow * cRestHigh + 1e-6) continue;
       if (effLowWork * low.cWork > hHigh * cRestLow + 1e-6) continue;
       const out = high.rate * effHighWork + low.rate * effLowWork;
-      if (!found || out > best) { best = out; bestH = hHigh; found = true; }
+      const aHours = highIsA ? hHigh : hLow;
+      const balance = Math.abs(aHours - 12);
+      const better = !found || out > best + 1e-9 ||
+        (Math.abs(out - best) <= 1e-9 && (balance < bestBalance - 1e-9 ||
+          (Math.abs(balance - bestBalance) <= 1e-9 && aHours > bestAHours)));
+      if (better) {
+        best = out; bestH = hHigh; bestBalance = balance; bestAHours = aHours; found = true;
+      }
     }
     if (!found) {
       // 无可行解：退化为“高效组能工作多久就工作多久”，并明确标记

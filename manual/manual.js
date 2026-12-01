@@ -308,15 +308,50 @@
         return restore;
     }
     
+    function solveManualTiming(rA, rB, cA, cB, cRestHigh, cRestLow) {
+        const highIsA = rA >= rB;
+        const highRate = highIsA ? rA : rB;
+        const lowRate = highIsA ? rB : rA;
+        const highCw = highIsA ? cA : cB;
+        const lowCw = highIsA ? cB : cA;
+        let bestHHigh = 13, bestOutput = -1, bestBalance = Infinity, bestAHours = 0, found = false;
+        for (let hHigh = 1; hHigh <= 23; hHigh++) {
+            const hLow = 24 - hHigh;
+            const effHighWork = Math.min(hHigh, 1 / highCw);
+            const effLowWork = Math.min(hLow, 1 / lowCw);
+            if (effHighWork * highCw > hLow * cRestHigh + 1e-6) continue;
+            if (effLowWork * lowCw > hHigh * cRestLow + 1e-6) continue;
+            const output = highRate * effHighWork + lowRate * effLowWork;
+            const aHours = highIsA ? hHigh : hLow;
+            const balance = Math.abs(aHours - 12);
+            const better = !found || output > bestOutput + 1e-9 ||
+                (Math.abs(output - bestOutput) <= 1e-9 && (balance < bestBalance - 1e-9 ||
+                    (Math.abs(balance - bestBalance) <= 1e-9 && aHours > bestAHours)));
+            if (better) {
+                bestOutput = output;
+                bestHHigh = hHigh;
+                bestBalance = balance;
+                bestAHours = aHours;
+                found = true;
+            }
+        }
+        const hA = highIsA ? bestHHigh : (24 - bestHHigh);
+        return { hA, hB: 24 - hA, found, highIsA };
+    }
+
     function computeOneProduct24h(roomKey, productMeta, hAOverride) {
         const isDouble = manualSchedule.mode === 'double';
         const g1 = calcGroupRate(roomKey, 'round1', productMeta);
         const g2 = isDouble ? calcGroupRate(roomKey, 'round2', productMeta) : null;
 
         const rateOf = g => (1 + g.eff / 100) * (1 + 0.4 * g.N);
-        const activeRates = [g1, g2].filter(g => g && g.N > 0).map(rateOf);
-        const percentText = activeRates.length ? `${((activeRates.reduce((a, b) => a + b, 0) / activeRates.length) * 100).toFixed(2)}%` : '—';
         const cWorkOf = g => C_WORK_BASE * Math.max(0.1, 1 - g.reduce / 100);
+        const pctOf = (hA, hB) => {
+            let weighted = 0;
+            if (g1 && g1.N > 0) weighted += rateOf(g1) * hA;
+            if (isDouble && g2 && g2.N > 0) weighted += rateOf(g2) * hB;
+            return weighted > 0 ? `${((weighted / 24) * 100).toFixed(2)}%` : '—';
+        };
 
         const restore1 = computeCentralRestore('round1');
         const restore2 = isDouble ? computeCentralRestore('round2') : restore1;
@@ -326,68 +361,18 @@
         const cRestLow  = Math.min(cRest1, cRest2);
 
         if (!isDouble || !g2 || g2.N === 0) {
-            if (g1.N === 0) return '—';
-            const r = rateOf(g1);
-            const cw = cWorkOf(g1);
-            const tMax = Math.min(24, 1 / cw, 24 * cRestHigh / (cw + cRestHigh));
-            if (hAOverride != null) {
-                const hA = Math.min(hAOverride, 24);
-                if (roomKey !== 'central') saveRoomTiming(roomKey, hA, 24 - hA);
-                return percentText;
-            }
-            return percentText;
+            if (!g1 || g1.N === 0) return '—';
+            const hA = hAOverride != null ? Math.min(hAOverride, 24) : 24;
+            if (roomKey !== 'central') saveRoomTiming(roomKey, hA, 24 - hA);
+            return pctOf(hA, 24 - hA);
         }
 
-        const rA = rateOf(g1), rB = rateOf(g2);
         const cA = cWorkOf(g1), cB = cWorkOf(g2);
-
-        if (hAOverride != null) {
-            const hA = hAOverride;
-            const hB = 24 - hA;
-            if (roomKey !== 'central') saveRoomTiming(roomKey, hA, hB);
-            return percentText;
-        }
-
-        const highIsA = rA >= rB;
-        const highRate = highIsA ? rA : rB;
-        const lowRate  = highIsA ? rB : rA;
-        const highCw   = highIsA ? cA : cB;
-        const lowCw    = highIsA ? cB : cA;
-
-        let bestHHigh = 13;
-        let bestOutput = -1;
-        let found = false;
-
-        for (let hHigh = 1; hHigh <= 23; hHigh++) {
-            const hLow = 24 - hHigh;
-            const effHighWork = Math.min(hHigh, 1 / highCw);
-            const effLowWork  = Math.min(hLow,  1 / lowCw);
-
-            const highConsume = effHighWork * highCw;
-            const highRestore = hLow * cRestHigh;
-            const lowConsume  = effLowWork * lowCw;
-            const lowRestore  = hHigh * cRestLow;
-
-            if (highConsume > highRestore + 1e-6) continue;
-            if (lowConsume  > lowRestore  + 1e-6) continue;
-
-            const output = highRate * effHighWork + lowRate * effLowWork;
-            if (!found || output > bestOutput) {
-                bestOutput = output;
-                bestHHigh = hHigh;
-                found = true;
-            }
-        }
-
-        if (!found) {
-            const tMax = Math.min(24, 1 / highCw, 24 * cRestHigh / (highCw + cRestHigh));
-            return percentText;
-        }
-
-        const h1 = highIsA ? bestHHigh : (24 - bestHHigh);
-        const h2 = 24 - h1;
-        if (roomKey !== 'central') saveRoomTiming(roomKey, h1, h2);
-        return percentText;
+        const solved = solveManualTiming(rateOf(g1), rateOf(g2), cA, cB, cRestHigh, cRestLow);
+        const hA = hAOverride != null ? Math.min(hAOverride, 24) : solved.hA;
+        const hB = 24 - hA;
+        if (roomKey !== 'central') saveRoomTiming(roomKey, hA, hB);
+        return pctOf(hA, hB);
     }
     
     function getTimingSuffix(roomKey) {
@@ -465,22 +450,7 @@
         const cA = cWorkOf(g1);
         if (!g2 || g2.N === 0) return Math.min(24, Math.floor(1 / cA));
         const cB = cWorkOf(g2);
-        const rA = rateOf(g1), rB = rateOf(g2);
-        const highIsA = rA >= rB;
-        const highCw   = highIsA ? cA : cB;
-        const lowCw    = highIsA ? cB : cA;
-        let bestHHigh = 13, bestOutput = -1, found = false;
-        for (let hHigh = 1; hHigh <= 23; hHigh++) {
-            const hLow = 24 - hHigh;
-            const effHighWork = Math.min(hHigh, 1 / highCw);
-            const effLowWork  = Math.min(hLow,  1 / lowCw);
-            if (effHighWork * highCw > hLow * cRestHigh + 1e-6) continue;
-            if (effLowWork  * lowCw  > hHigh * cRestLow  + 1e-6) continue;
-            const output = (highIsA ? rA : rB) * effHighWork + (highIsA ? rB : rA) * effLowWork;
-            if (!found || output > bestOutput) { bestOutput = output; bestHHigh = hHigh; found = true; }
-        }
-        if (!found) bestHHigh = 13;
-        return highIsA ? bestHHigh : (24 - bestHHigh);
+        return solveManualTiming(rateOf(g1), rateOf(g2), cA, cB, cRestHigh, cRestLow).hA;
     }
 
     function saveRoomTiming(roomKey, h1, h2) {
