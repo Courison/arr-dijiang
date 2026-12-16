@@ -2354,8 +2354,9 @@
                 width: 1150, height: exportContainer.scrollHeight,
             });
             const link = document.createElement('a');
-            link.download = `排班图_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.png`;
-            link.href = canvas.toDataURL('image/png');
+            link.download = `排班图_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.jpg`;
+            // 保持原尺寸、布局和清晰度，使用高质量 JPEG 压缩，避免 PNG 体积过大。
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
             link.click();
             document.body.removeChild(exportContainer);
         } catch (err) {

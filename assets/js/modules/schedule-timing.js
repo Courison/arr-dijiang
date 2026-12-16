@@ -648,13 +648,9 @@
         
         let centralPeriod = null;
         if (!central.isEmpty) {
-            const effRestDurs = roomAnalyses.filter(ra => !ra.isSingle && ra.loop && ra.loop.feasible).map(ra => ra.effRestDur);
-            const maxEffRestDur = effRestDurs.length > 0 ? Math.max(0, ...effRestDurs) : 0;
-            
-            let cDur = Math.ceil(maxEffRestDur);
-            if (isNaN(cDur) || cDur < CENTRAL_DUR_MIN) cDur = CENTRAL_DUR_MIN;
-            if (cDur > CENTRAL_DUR_MAX) cDur = CENTRAL_DUR_MAX;
-            
+            // 12/12、13/11 的舱室休息不再依赖总控增益；
+            // 总控高恢复组固定按 13h 安排，低恢复组 11h。
+            let cDur = central.isSingle ? CENTRAL_DUR_MIN : CENTRAL_DUR_MAX;
             centralPeriod = { start: t0, duration: cDur, end: t0 + cDur };
         }
 

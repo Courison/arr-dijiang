@@ -79,7 +79,7 @@ const INJECT_HEAD = `
   <link rel="stylesheet" href="/v2/css/theme.css">
 `;
 const INJECT_BODY = `
-  <script type="module" src="/v2/js/shell.js"></script>
+  <script type="module" src="/v2/js/shell.js?v=202612162100"></script>
 `;
 
 // 在任何内容绘制前把 v2 class 挂到 body，避免“先看到旧版页面再变宽/变窄”

@@ -181,10 +181,15 @@ function addSideFoot() {
   if (!sidebar || sidebar.querySelector('.v2-side-foot')) return;
   sidebar.setAttribute('aria-label', '主导航');
   const foot = el('div', { class: 'v2-side-foot' },
-    `<div class="v2-version"><span class="dot"></span> 本地 v2 · 初版</div>
-     <div>排班核心：scheduler-core v2</div>
-     <div>舱室配色：天赋技能主色</div>`);
+    `<div class="v2-version">版本号：<span class="v2-version-value">--</span></div>`);
   sidebar.appendChild(foot);
+  fetch('/log/version.json', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(d => {
+      const value = foot.querySelector('.v2-version-value');
+      if (value) value.textContent = d && d.version ? d.version : '--';
+    })
+    .catch(() => {});
 }
 
 function enhanceSidebar() {
