@@ -18,6 +18,7 @@ import sys
 import json
 import math
 import argparse
+import re
 from pathlib import Path
 
 try:
@@ -60,9 +61,16 @@ def load_order_from_json(path):
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     order = data.get("operator_order")
-    if isinstance(order, list) and order:
-        return order
-    return [k for k in data.keys() if k != "operator_order"]
+    if not isinstance(order, list) or not order:
+        order = [k for k in data.keys() if k != "operator_order"]
+    # 以解包出的默认 chr 编号规范头像顺序；缺失 chr 的旧数据保持原顺序。
+    def chr_key(name):
+        c = (data.get(name) or {}).get("chr", "") if isinstance(data.get(name), dict) else ""
+        m = re.search(r"(\d+)", str(c))
+        return (int(m.group(1)) if m else 99999, str(c), str(name))
+    if any(isinstance(data.get(n), dict) and data[n].get("chr") for n in order):
+        order = sorted(order, key=chr_key)
+    return order
 
 
 def load_order_from_list(path):

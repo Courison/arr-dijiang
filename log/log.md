@@ -1,5 +1,9 @@
 - <span style="color: red;"><b>本网站保持独立开发，继续更新新干员数据，将会持续围绕排班做功能拓展。</b></span>
 ---
+## beta_1.2.4
+- 新增干员<span style="color: red;"><b><u>米米诺</u></b></span><br>
+- 优化：<br>压缩导出排版图的大小<br>总控时间段计算微调<br>调整部分页面板块<br>（2026-12-16）
+---
 ## beta_1.2.3
 - 新增干员<span style="color: red;"><b><u>小刻</u></b></span>
 - <span style="color: red;"><b>提升建议</b></span>页版块功能更新：现在会依据<b>干员库</b>情况，模拟计算<span style="color: red;"><b>最省提升</b></span>路径,分多轮提升。<br><u>功能测试中，出现问题欢迎反馈！</u>

@@ -7,21 +7,21 @@
     <script src="/vendor/marked.min.js"></script>
     <script src="/vendor/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="/assets/css/01-base.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/02-layout.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/03-components.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/04-schedule.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/05-data-settings.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/06-import-wizard.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/07-talent.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/08-feedback-changelog.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/09-responsive.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/10-pet.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/11-account.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/12-onboarding.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/13-sidebar.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/14-page-common.css?v=202612012208">
-    <link rel="stylesheet" href="/assets/css/18-timing.css?v=202612012208">
+    <link rel="stylesheet" href="/assets/css/01-base.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/02-layout.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/03-components.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/04-schedule.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/05-data-settings.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/06-import-wizard.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/07-talent.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/08-feedback-changelog.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/09-responsive.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/10-pet.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/11-account.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/12-onboarding.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/13-sidebar.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/14-page-common.css?v=202611060050">
+    <link rel="stylesheet" href="/assets/css/18-timing.css?v=202611060050">
 </head>
 <body>
 <!-- ========== 引导页 ========== -->
@@ -567,6 +567,13 @@
                 </div>
                 <div class="feedback-file-list" id="feedbackFileList"></div>
                 <div style="font-size:0.8rem; color:#888; margin-top:6px;">已选文件总大小：<span id="feedbackTotalSize">0</span> KB（上限 5120 KB）</div>
+            </div>
+            <div style="margin-top:14px; padding:10px 12px; border:1px solid #e2e9e5; border-radius:8px; background:#f9fbfa;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.86rem; color:#3f5a4f;">
+                    <input type="checkbox" id="feedbackIncludeStrategy" style="width:16px; height:16px; accent-color:#3f7e6b;">
+                    <span>上传当前生产策略（JSON）</span>
+                </label>
+                <div style="font-size:0.75rem; color:#8a9890; margin-top:4px; margin-left:24px;">勾选后会随反馈一起上传当前生产策略，不勾选则不上传。</div>
             </div>
             <div id="feedbackStatus" class="feedback-status"></div>
         </div>
@@ -1241,17 +1248,16 @@
 
 <!-- ========== 外链脚本：按顺序加载 ========== -->
 <script src="/vendor/crypto-js.min.js"></script>
-<script src="/assets/js/scheduler-core.js?v=202612012208"></script>
-<script src="/assets/js/main.js?v=202612012208"></script>
-<script src="/assets/js/modules/enfd-import.js?v=202612012208"></script>
-<script src="/assets/js/modules/hg-token-import.js?v=202612012208"></script>
-<script src="/assets/js/modules/qr-login.js?v=202612012208"></script>
-<script src="/assets/js/modules/pet.js?v=202612012208"></script>
-<script src="/assets/js/modules/account.js?v=202612012208"></script>
-<script src="/assets/js/modules/onboarding.js?v=202612012208"></script>
-<script src="/assets/js/modules/sidebar.js?v=202612012208"></script>
-<script src="/assets/js/modules/schedule-timing.js?v=202612012208"></script>
-<script src="/assets/js/modules/particle-bg.js?v=202612012208"></script>
+<script src="/assets/js/scheduler-core.js?v=202612162030"></script>
+<script src="/assets/js/main.js?v=202612192330"></script>
+<script src="/assets/js/modules/enfd-import.js?v=202611060050"></script>
+<script src="/assets/js/modules/hg-token-import.js?v=202611060050"></script>
+<script src="/assets/js/modules/qr-login.js?v=202611060050"></script>
+<script src="/assets/js/modules/pet.js?v=202611060050"></script>
+<script src="/assets/js/modules/account.js?v=202611060050"></script>
+<script src="/assets/js/modules/onboarding.js?v=202611060050"></script>
+<script src="/assets/js/modules/sidebar.js?v=202611060050"></script>
+<script src="/assets/js/modules/schedule-timing.js?v=202612162030"></script>
+<script src="/assets/js/modules/particle-bg.js?v=202611060050"></script>
 </body>
 </html>
-

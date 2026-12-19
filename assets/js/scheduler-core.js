@@ -24,7 +24,7 @@
   'use strict';
 
   const VERSION = '2.0.0';
-  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202611242155'; } catch (e) {}
+  try { if (typeof window !== 'undefined') window.__DIJIANG_SCHEDULER_BUILD = '202612162030'; } catch (e) {}
   const ROOM_KEYS = ['central', 'manufactA', 'manufactB', 'culture', 'meeting'];
   const PRODUCTION_KEYS = ['manufactA', 'manufactB', 'culture', 'meeting'];
   const DEFAULT_PRIORITY_WEIGHTS = [1.0, 0.6, 0.3];
@@ -2114,9 +2114,9 @@ const CLUE_PROB_VALUE_WEIGHT = 0.4;
       if (timing[key].feasible === false) warnings.push(`${key} 在当前恢复量下无法维持 24h 稳态循环。`);
     }
     if (timing.central) {
-      const highDur = Math.max(11, Math.min(13, Math.ceil(
-        Math.max(0, ...PRODUCTION_KEYS.map(k => timing[k] && timing[k].hB ? timing[k].hB : 0))
-      )));
+      // 12/12、13/11 的生产舱休息不再依赖总控增益；
+      // 总控高恢复组固定按 13h 安排，低恢复组 11h。
+      const highDur = opt.doubleRooms.includes('central') ? 13 : 24;
       timing.central.highDuration = highDur;
       timing.central.hA = timing.central.round1IsEfficient ? highDur : 24 - highDur;
       timing.central.hB = 24 - timing.central.hA;
