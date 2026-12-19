@@ -2145,6 +2145,31 @@
     // ==========================================
     window.DijiangExportSchedule = async function() {
         if (!window._lastQueues) { alert('暂无排班数据'); return; }
+
+        // 固定使用“薄荷纸感”样式，不再弹出样式选择器。
+        const theme = {
+            bg:'#f5f1e7', panel:'#ffffff', ink:'#24342c', muted:'#6b7f73',
+            accent:'#3f7e6b', accentSoft:'#e6f0e9', line:'#dbe5de',
+            a:'#2f6b59', b:'#a47b2e', bSoft:'#f8eedb', ok:'#39745f',
+            avatarBg:'#e4ece7', emptyBg:'#f3f7f4', emptyLine:'#c9d9cf', title:'#1f3028'
+        };
+        const compact = false;
+        const colorMap = {
+            '#ffffff': theme.panel, '#fafafa': theme.panel, '#f8fafc': theme.emptyBg,
+            '#f4f6f8': theme.emptyBg, '#e0e0e0': theme.line, '#ddd': theme.line,
+            '#d0d7de': theme.emptyLine, '#eaeaea': theme.avatarBg,
+            '#2a5a4a': theme.a, '#3f7e6b': theme.accent, '#f0b400': theme.b,
+            '#e0f0ea': theme.accentSoft, '#93c8b1': theme.line,
+            '#8a5e00': theme.b, '#fff3cd': theme.bSoft, '#f0d98a': theme.line,
+            '#5cb85c': theme.ok, '#000': theme.title || theme.ink,
+            '#000000': theme.title || theme.ink, '#222': theme.ink,
+            '#666': theme.muted, '#888': theme.muted, '#999': theme.muted
+        };
+        const applyTheme = (html) => {
+            let out = html;
+            Object.keys(colorMap).forEach(c => { out = out.split(c).join(colorMap[c]); });
+            return out;
+        };
         
         const queues = window._lastQueues;
         const roomKeys = ['central', 'manufactA', 'manufactB', 'culture', 'meeting'];
@@ -2324,10 +2349,10 @@
         const bottomRow = ['culture', 'meeting'].map(r => buildRoomCard(r)).join('');
         
         const exportContainer = document.createElement('div');
-        exportContainer.style.cssText = `position: fixed; left: -9999px; top: 0; width: 1150px; background: #ffffff; padding: 40px; font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;`;
+        exportContainer.style.cssText = `position: fixed; left: -9999px; top: 0; width: 1150px; background: ${theme.bg}; color: ${theme.ink}; padding: 40px; font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;`;
         
-        exportContainer.innerHTML = `
-            <div style="text-align:center; font-size:38px; font-weight:bold; color:#000; margin-bottom:50px;">帝江号排班表</div>
+        let exportHtml = `
+            <div style="text-align:center; font-size:38px; font-weight:bold; color:${theme.title || theme.ink}; margin-bottom:50px;">帝江号排班表</div>
             
             <div style="display:flex; gap:40px; justify-content:center; margin-bottom:40px;">
                 ${topRow}
@@ -2336,26 +2361,35 @@
                 ${bottomRow}
             </div>
             
-            <div style="margin-top:60px; border-top:1px solid #ddd; padding-top:16px; font-size:12px; color:#666; position:relative;">
+            <div style="margin-top:60px; border-top:1px solid ${theme.line}; padding-top:16px; font-size:12px; color:${theme.muted}; position:relative;">
                 <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                    <div>帝江号自动排班小工具　<span style="font-size:11px; color:#999;">生成时间 ${dateStr}</span></div>
-                    <div style="font-size:11px; color:#888;">${escapeHtml(version)}</div>
+                    <div>帝江号自动排班小工具　<span style="font-size:11px; color:${theme.muted};">生成时间 ${dateStr}</span></div>
+                    <div style="font-size:11px; color:${theme.muted};">${escapeHtml(version)}</div>
                 </div>
                 <div style="font-size:11px; margin-top:4px;">https://arr-dijiang.top/</div>
                 <div style="font-size:11px;">BiliBili：Courison</div>
             </div>
         `;
+        if (compact) {
+            exportHtml = exportHtml
+                .split('width:360px').join('width:350px')
+                .split('gap:40px').join('gap:26px')
+                .split('padding:40px').join('padding:28px')
+                .split('padding:24px').join('padding:18px')
+                .split('font-size:38px').join('font-size:32px')
+                .split('margin-bottom:50px').join('margin-bottom:30px');
+        }
+        exportContainer.innerHTML = applyTheme(exportHtml);
         
         document.body.appendChild(exportContainer);
         
         try {
             const canvas = await html2canvas(exportContainer, {
-                scale: 2, useCORS: true, backgroundColor: '#ffffff',
+                scale: 2, useCORS: true, backgroundColor: theme.bg,
                 width: 1150, height: exportContainer.scrollHeight,
             });
             const link = document.createElement('a');
             link.download = `排班图_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.jpg`;
-            // 保持原尺寸、布局和清晰度，使用高质量 JPEG 压缩，避免 PNG 体积过大。
             link.href = canvas.toDataURL('image/jpeg', 0.9);
             link.click();
             document.body.removeChild(exportContainer);

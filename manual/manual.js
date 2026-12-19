@@ -990,9 +990,30 @@
         const container = document.getElementById('manualSchedule');
         if (!container || container.children.length === 0) { alert('暂无可导出的排班'); return; }
         if (typeof html2canvas === 'undefined') { alert('导出组件加载失败，请刷新页面重试'); return; }
+
+        // 固定使用“薄荷纸感”样式，不再弹出样式选择器。
+        const theme = {
+            bg:'#f5f1e7', panel:'#ffffff', ink:'#24342c', muted:'#6b7f73',
+            accent:'#3f7e6b', line:'#dbe5de', b:'#a47b2e',
+            avatarBg:'#e4ece7', emptyBg:'#f3f7f4', emptyLine:'#c9d9cf'
+        };
+        const compact = false;
+        const colorMap = {
+            '#fafafa': theme.panel, '#e0e0e0': theme.line, '#ddd': theme.line,
+            '#f4f6f8': theme.emptyBg, '#ccc': theme.emptyLine || theme.line,
+            '#eef2f6': theme.avatarBg,
+            '#3f7e6b': theme.accent, '#8a6d3b': theme.b || theme.b,
+            '#666': theme.muted, '#888': theme.muted, '#999': theme.muted,
+            '#222': theme.ink
+        };
+        const applyTheme = (html) => {
+            let out = html;
+            Object.keys(colorMap).forEach(c => { out = out.split(c).join(colorMap[c]); });
+            return out;
+        };
         
         const exportContainer = document.createElement('div');
-        exportContainer.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;background:#fff;padding:24px;font-family:system-ui;color:#222;';
+        exportContainer.style.cssText = `position:fixed;left:-9999px;top:0;width:900px;background:${theme.bg};padding:24px;font-family:system-ui;color:${theme.ink};box-sizing:border-box;`;
         document.body.appendChild(exportContainer);
         
         const now = new Date();
@@ -1060,12 +1081,19 @@
         
         gridEl.innerHTML = `<div style="display:flex;gap:14px;justify-content:center;">${['central', 'manufactA', 'manufactB'].map(buildExportRoom).join('')}</div>
                             <div style="display:flex;gap:14px;justify-content:center;">${['culture', 'meeting'].map(buildExportRoom).join('')}</div>`;
+        if (compact) {
+            exportContainer.innerHTML = exportContainer.innerHTML
+                .split('width:70px').join('width:58px')
+                .split('height:70px').join('height:58px')
+                .split('gap:14px').join('gap:10px');
+        }
+        exportContainer.innerHTML = applyTheme(exportContainer.innerHTML);
                             
         try {
-            const canvas = await html2canvas(exportContainer, { scale: 2, useCORS: true, backgroundColor: '#ffffff', width: 900, height: exportContainer.scrollHeight });
+            const canvas = await html2canvas(exportContainer, { scale: 2, useCORS: true, backgroundColor: theme.bg, width: 900, height: exportContainer.scrollHeight });
             const link = document.createElement('a');
-            link.download = `手动排班_${now.getFullYear()}${String(now.getMonth()+1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${isDouble ? '_双轮' : ''}.png`;
-            link.href = canvas.toDataURL('image/png');
+            link.download = `手动排班_${now.getFullYear()}${String(now.getMonth()+1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${isDouble ? '_双轮' : ''}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
             link.click();
             document.body.removeChild(exportContainer);
         } catch (err) {
